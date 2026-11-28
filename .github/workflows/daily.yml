@@ -14,21 +14,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install animation tools
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
-      - name: Install Python libraries
-        run: pip install pillow requests
+      - name: Install system tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core libsndfile1
+
+      - name: Install AI voice engine
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install kokoro soundfile numpy pillow requests
 
       - name: Generate episode
-        run: |
-          python run.py || test -s output/reel.mp4
+        run: python run.py
         env:
           PUBLISH: 'false'
 
       - name: Save generated video
         uses: actions/upload-artifact@v4
         with:
-          name: episode
+          name: episode-v2
           path: output/reel.mp4
           if-no-files-found: error
