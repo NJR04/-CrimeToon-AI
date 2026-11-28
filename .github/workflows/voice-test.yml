@@ -1,0 +1,46 @@
+name: Voice Audition
+on:
+  workflow_dispatch:
+
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install tools
+        run: |
+          sudo apt-get install -y espeak-ng libsndfile1
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install kokoro soundfile edge-tts
+
+      - name: Generate samples
+        run: |
+          mkdir -p samples
+          cat > test.py <<'PY'
+          from kokoro import KPipeline
+          import soundfile as sf
+          import numpy as np
+
+          script = "Imagine walking into a museum and discovering that the most famous painting in the world has vanished. No one knew where it was. And for two years, the mystery remained unsolved."
+
+          pipeline = KPipeline(lang_code='a')
+          for voice in ['am_adam', 'am_michael', 'am_fenrir']:
+              audio = [a.numpy() for _, _, a in pipeline(
+                  script, voice=voice, speed=1.0)]
+              sf.write(f'samples/{voice}.wav',
+                       np.concatenate(audio), 24000)
+          PY
+          python test.py
+
+          edge-tts --voice en-US-GuyNeural --text "Imagine walking into a museum and discovering that the most famous painting in the world has vanished. No one knew where it was. And for two years, the mystery remained unsolved." --write-media samples/Guy.mp3 || true
+
+          edge-tts --voice en-US-ChristopherNeural --text "Imagine walking into a museum and discovering that the most famous painting in the world has vanished. No one knew where it was. And for two years, the mystery remained unsolved." --write-media samples/Christopher.mp3 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-samples
+          path: samples/
